@@ -1,0 +1,177 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>HabitForge – Login</title>
+  <style>
+    body {
+      margin:0;
+      background: radial-gradient(circle at top, #0f1a22, #071019 60%);
+      font-family: Inter, sans-serif;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      height:100vh;
+      color:white;
+      overflow:hidden;
+    }
+
+    .bg-circle {
+      position:absolute;
+      width:300px;height:300px;
+      border-radius:50%;
+      background:#00d08422;
+      filter:blur(90px);
+      top:-40px; left:-40px;
+      animation: float 6s infinite alternate ease-in-out;
+    }
+    @keyframes float {
+      0%{ transform:translateY(0px); }
+      100%{ transform:translateY(40px); }
+    }
+
+    .card {
+      width:360px;
+      backdrop-filter: blur(25px);
+      background:rgba(255,255,255,0.05);
+      border:1px solid rgba(255,255,255,0.08);
+      padding:30px;
+      border-radius:16px;
+      box-shadow:0 8px 32px rgba(0,0,0,0.5);
+      animation: fadeIn 0.8s ease;
+    }
+    @keyframes fadeIn {
+      from{opacity:0; transform:translateY(20px);}
+      to{opacity:1; transform:translateY(0);}
+    }
+
+    h2 { margin-top:0; }
+
+    input {
+      width:100%;
+      padding:12px;
+      border-radius:10px;
+      border:1px solid rgba(255,255,255,0.1);
+      background:rgba(0,0,0,0.2);
+      color:white;
+      margin:8px 0;
+      font-size:15px;
+    }
+
+    button {
+      width:100%;
+      padding:12px;
+      border-radius:10px;
+      border:none;
+      cursor:pointer;
+      margin-top:12px;
+      font-size:16px;
+      font-weight:600;
+      transition:0.25s;
+    }
+
+    .btn-main {
+      background:#00d084;
+      color:#001;
+    }
+    .btn-main:hover { background:#00e693; }
+
+    .btn-google {
+      background:rgba(255,255,255,0.1);
+      color:#eee;
+    }
+
+    .link {
+      margin-top:10px;
+      text-align:center;
+      display:block;
+      color:#00d084;
+      cursor:pointer;
+      font-size:14px;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="bg-circle"></div>
+
+<div class="card">
+  <h2>Welcome Back 👋</h2>
+  <p style="opacity:0.8;margin-top:-4px;">Sign in to continue</p>
+
+  <input id="email" placeholder="Email">
+  <input id="password" type="password" placeholder="Password">
+
+  <button class="btn-main" id="loginBtn">Login</button>
+  <button class="btn-main" id="signupBtn">Create Account</button>
+  <button class="btn-google" id="googleBtn">Sign in with Google</button>
+
+  <span class="link" id="forgotBtn">Forgot Password?</span>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+  import { 
+    getAuth, signInWithEmailAndPassword, 
+    createUserWithEmailAndPassword,
+    GoogleAuthProvider, signInWithPopup,
+    sendPasswordResetEmail,
+    setPersistence, browserLocalPersistence,
+    onAuthStateChanged
+  } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDqN8_D1R8bWDzFxJ8-S5FFXkkgwtL_29Y",
+    authDomain: "habitforge-demo.firebaseapp.com",
+    projectId: "habitforge-demo",
+    storageBucket: "habitforge-demo.firebasestorage.app",
+    messagingSenderId: "949116247664",
+    appId: "1:949116247664:web:df62a5b22166dfe7a31eb5",
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+
+  // remember me (auto login)
+  setPersistence(auth, browserLocalPersistence);
+
+  loginBtn.onclick = () => {
+    signInWithEmailAndPassword(auth, email.value, password.value)
+      .then(() => location.href = "app.html")
+      .catch(err => alert(err.message));
+  };
+
+  signupBtn.onclick = () => {
+    createUserWithEmailAndPassword(auth, email.value, password.value)
+      .then(() => location.href = "app.html")
+      .catch(err => alert(err.message));
+  };
+
+  googleBtn.onclick = () => {
+    const provider = new GoogleAuthProvider();
+    signInWithPopup(auth, provider)
+      .then(() => location.href = "app.html")
+      .catch(err => alert(err.message));
+  };
+
+  forgotBtn.onclick = () => {
+    if (!email.value) return alert("Enter your email first!");
+    sendPasswordResetEmail(auth, email.value)
+      .then(() => alert("Password reset link sent!"))
+      .catch(err => alert(err.message));
+  };
+
+  onAuthStateChanged(auth, user => {
+    if (user) location.href = "app.html";
+  });
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/firebase-messaging-sw.js')
+      .then(() => console.log("Service worker registered"));
+}
+</script>
+
+</body>
+</html>

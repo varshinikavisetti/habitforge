@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>HabitForge — Dark Productivity</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">🌿</div>
+        <div>
+          <h1>HabitForge</h1>
+          <p class="sub">Build streaks. Stay focused.</p>
+        </div>
+      </div>
+
+      <div class="top-controls">
+        <div class="quote" id="quoteText">“Loading quote…”</div>
+
+        <div class="auth-area" id="authArea">
+          <!-- Auth UI will be injected here by script.js -->
+        </div>
+
+        <button class="btn small" id="themeToggle" title="Toggle theme">🌓</button>
+      </div>
+    </header>
+
+    <main class="main-grid single">
+      <section class="panel left">
+        <div class="panel-header">
+          <h2>Add Habit</h2>
+        </div>
+
+        <div class="card add-card">
+          <input id="habitName" placeholder="e.g. Study 1 hour" />
+          <div class="select-row">
+            <select id="categorySelect" class="styled-select">
+              <option value="General">General</option>
+              <option value="Health">Health</option>
+              <option value="Study">Study</option>
+              <option value="Work">Work</option>
+              <option value="Fitness">Fitness</option>
+              <option value="Personal">Personal</option>
+            </select>
+
+            <select id="prioritySelect" class="styled-select">
+              <option value="normal">Normal</option>
+              <option value="high">High</option>
+            </select>
+          </div>
+
+          <div class="controls-row">
+            <button class="btn" id="addBtn">Add Habit</button>
+            <button class="btn ghost" id="clearBtn">Clear All</button>
+          </div>
+
+          <div class="hint">Tip: Use categories to filter and view progress.</div>
+        </div>
+
+        <div class="panel-header small"><h3>Filters & Sort</h3></div>
+        <div class="card filter-card">
+          <input id="searchInput" placeholder="Search habits..." />
+          <select id="filterCategory" class="styled-select">
+            <option value="All">All Categories</option>
+            <option value="General">General</option>
+            <option value="Health">Health</option>
+            <option value="Study">Study</option>
+            <option value="Work">Work</option>
+            <option value="Fitness">Fitness</option>
+            <option value="Personal">Personal</option>
+          </select>
+
+          <select id="sortSelect" class="styled-select">
+            <option value="newest">Newest</option>
+            <option value="az">A → Z</option>
+            <option value="za">Z → A</option>
+            <option value="streak">Highest Streak</option>
+          </select>
+
+          <div class="controls-row">
+            <button class="btn ghost" id="resetTodayBtn">Reset Today's Completion</button>
+            <button class="btn ghost" id="exportBtn">Export (JSON)</button>
+          </div>
+        </div>
+
+        <div class="panel-header small"><h3>Today's Progress</h3></div>
+        <div class="card progress-card">
+          <div class="progress-top">
+            <div id="progressTextBig">0 / 0 completed</div>
+            <div id="progressPercent">0%</div>
+          </div>
+          <div class="progress-bar">
+            <div id="progressFill"></div>
+          </div>
+
+          <canvas id="weekChart" width="320" height="120"></canvas>
+        </div>
+      </section>
+
+      <section class="panel center">
+        <div class="panel-header">
+          <h2>Habits</h2>
+        </div>
+
+        <div id="habitList" class="habit-list"></div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div id="statusUser">Not signed in</div>
+      <div class="muted">Real-time • Private per user • HabitForge</div>
+    </footer>
+  </div>
+
+  <!-- MAIN SCRIPT (module so we can import firebase modules) -->
+  <script type="module" src="script.js"></script>
+</body>
+</html>

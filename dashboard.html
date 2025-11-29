@@ -1,0 +1,193 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>HabitForge — Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .dash-wrap{max-width:1100px;margin:28px auto;display:grid;grid-template-columns:1fr 380px;gap:18px}
+    .heat {display:grid;grid-template-columns:repeat(18,18px);gap:6px;padding:10px}
+    .heat .cell{width:18px;height:18px;border-radius:3px;background:#0b1416}
+    .legend{display:flex;gap:8px;align-items:center;margin-top:8px}
+    .stat {display:flex;flex-direction:column;gap:6px}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand"><div class="logo">📊</div><div><h1>Dashboard</h1><p class="sub">Stats & heatmap</p></div></div>
+      <div class="top-controls"><a class="btn small ghost" href="app.html">Back</a></div>
+    </header>
+
+    <main class="dash-wrap">
+      <div class="card">
+        <h3>90-day Heatmap</h3>
+        <div id="heatmap" style="overflow:auto"></div>
+        <div class="legend">
+          <div class="muted-small">Less</div>
+          <div style="width:18px;height:18px;background:#0b1416;border-radius:3px"></div>
+          <div style="width:18px;height:18px;background:#2b8f59;border-radius:3px"></div>
+          <div style="width:18px;height:18px;background:#17c964;border-radius:3px"></div>
+          <div style="width:18px;height:18px;background:#00ff9d;border-radius:3px"></div>
+          <div class="muted-small">More</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Stats</h3>
+        <div id="statsArea" class="stat"></div>
+        <h4 style="margin-top:14px">Weekly Activity</h4>
+        <canvas id="dashWeek" width="320" height="140"></canvas>
+      </div>
+    </main>
+  </div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+  import { getAuth, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+  import { getFirestore, collection, getDocs } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDqN8_D1R8bWDzFxJ8-S5FFXkkgwtL_29Y",
+    authDomain: "habitforge-demo.firebaseapp.com",
+    projectId: "habitforge-demo",
+    storageBucket: "habitforge-demo.firebasestorage.app",
+    messagingSenderId: "949116247664",
+    appId: "1:949116247664:web:df62a5b22166dfe7a31eb5",
+  };
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  const heatmapEl = document.getElementById('heatmap');
+  const statsArea = document.getElementById('statsArea');
+  const dashWeek = document.getElementById('dashWeek');
+
+  function todayStr(d=new Date()){return d.toISOString().slice(0,10);}
+
+  onAuthStateChanged(auth, async user => {
+    if (!user) return location.href='login.html';
+    // fetch all habits and merge histories
+    const col = collection(db, 'users', user.uid, 'habits');
+    const snap = await getDocs(col);
+    const records = [];
+    snap.forEach(d => {
+      const data = d.data();
+      records.push(data);
+    });
+    buildHeatmap(records);
+    buildStats(records);
+    drawWeekly(records);
+  });
+
+  // combine history maps into date->count for last 90 days
+  function buildHeatmap(records) {
+    const days = 90;
+    const map = {};
+    const today = new Date();
+    for (let i=0;i<days;i++){
+      const d = new Date();
+      d.setDate(today.getDate() - (days - 1 - i));
+      map[d.toISOString().slice(0,10)] = 0;
+    }
+
+    records.forEach(r=>{
+      const history = r.history || {};
+      Object.keys(history).forEach(date=>{
+        if (map[date] !== undefined && history[date]) map[date] += 1;
+      });
+      // also include today's completedToday
+      if (r.completedToday) {
+        const t = todayStr();
+        if (map[t] !== undefined) map[t] += 1;
+      }
+    });
+
+    // find max to scale color
+    const max = Math.max(1, ...Object.values(map));
+
+    // create grid (horizontal weeks)
+    // we'll display as rows of 18 columns to be compact
+    heatmapEl.innerHTML = '';
+    const container = document.createElement('div');
+    container.style.display = 'grid';
+    container.style.gridTemplateColumns = 'repeat(18, 18px)';
+    container.style.gap = '6px';
+    Object.keys(map).forEach(date=>{
+      const v = map[date];
+      const cell = document.createElement('div');
+      cell.title = `${date}: ${v} completed`;
+      cell.className = 'cell';
+      // color scale
+      const ratio = v / max;
+      const col = interpolateColor(ratio);
+      cell.style.background = col;
+      container.appendChild(cell);
+    });
+    heatmapEl.appendChild(container);
+  }
+
+  function interpolateColor(ratio){
+    // ratio 0..1 map to dark->green scale
+    if (ratio <= 0) return '#0b1416';
+    if (ratio < 0.33) return '#2b8f59';
+    if (ratio < 0.66) return '#17c964';
+    return '#00ff9d';
+  }
+
+  function buildStats(records){
+    // total habits, total completions, longest streak, avg completion %
+    const totalHabits = records.length;
+    let totalCompletions = 0;
+    let longestStreak = 0;
+    records.forEach(r=>{
+      // total completions = sum of truthy values in history + completedToday
+      const hist = r.history || {};
+      Object.values(hist).forEach(v => { if (v) totalCompletions++; });
+      if (r.completedToday) totalCompletions++;
+      longestStreak = Math.max(longestStreak, r.streak || 0);
+    });
+
+    statsArea.innerHTML = `
+      <div><strong>Total habits:</strong> ${totalHabits}</div>
+      <div><strong>Total completions (tracked):</strong> ${totalCompletions}</div>
+      <div><strong>Longest current streak:</strong> ${longestStreak} days</div>
+    `;
+  }
+
+  function drawWeekly(records){
+    const ctx = dashWeek.getContext('2d');
+    const w = dashWeek.width, h = dashWeek.height;
+    ctx.clearRect(0,0,w,h);
+    const vals = [];
+    for (let i=6;i>=0;i--){
+      const d = new Date(); d.setDate(d.getDate()-i);
+      const ds = d.toISOString().slice(0,10);
+      let count = 0;
+      records.forEach(r => {
+        if (r.history && r.history[ds]) count++;
+      });
+      // include today
+      if (ds === todayStr()) records.forEach(r => { if (r.completedToday) count++; });
+      vals.push(count);
+    }
+    const max = Math.max(1, ...vals);
+    const pad = 20;
+    const bw = (w - pad*2) / vals.length * 0.7;
+    const gap = ((w - pad*2) / vals.length) - bw;
+    vals.forEach((v,i)=>{
+      const x = pad + i*(bw+gap);
+      const barH = (v/max)*(h-pad*2);
+      const y = h - pad - barH;
+      const g = ctx.createLinearGradient(x,y,x,y+barH);
+      g.addColorStop(0, '#00d084'); g.addColorStop(1, '#1db954');
+      ctx.fillStyle = g;
+      ctx.fillRect(x,y,bw,barH);
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.fillText(v, x + bw/2 - 6, y - 6);
+    });
+  }
+</script>
+</body>
+</html>

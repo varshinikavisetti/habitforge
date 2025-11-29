@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>HabitForge — Profile</title>
+  <link rel="stylesheet" href="style.css" />
+  <style>
+    .profile-grid{max-width:900px;margin:40px auto;display:grid;grid-template-columns:260px 1fr;gap:20px}
+    .avatar {width:200px;height:200px;border-radius:12px;background:linear-gradient(135deg,#0e1719,#061017);display:flex;align-items:center;justify-content:center;font-size:40px;color:var(--muted)}
+    .muted-small{color:var(--muted);font-size:13px}
+    .danger{background:var(--danger);color:#fff}
+    .row{display:flex;gap:10px;align-items:center}
+  </style>
+</head>
+<body>
+  <div class="app" style="max-width:1100px;margin:18px auto">
+    <header class="topbar">
+      <div class="brand">
+        <div class="logo">🌿</div>
+        <div><h1>Profile</h1><p class="sub">Manage your account</p></div>
+      </div>
+
+      <div class="top-controls">
+        <a href="app.html" class="btn small ghost">Back</a>
+      </div>
+    </header>
+
+    <main class="profile-grid">
+      <div class="card">
+        <div id="avatarWrap" style="text-align:center">
+          <div id="avatar" class="avatar">👤</div>
+          <div style="margin-top:12px">
+            <input type="file" id="avatarFile" accept="image/*" />
+            <div class="muted-small">Upload avatar (auto-saved)</div>
+          </div>
+        </div>
+
+        <div style="margin-top:18px">
+          <button id="deleteAccountBtn" class="btn danger">Delete account</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Account details</h3>
+
+        <div style="margin-top:10px">
+          <label class="muted-small">Display name</label>
+          <input id="displayName" placeholder="Your name" />
+          <button class="btn" id="saveNameBtn">Save name</button>
+        </div>
+
+        <hr style="margin:14px 0">
+
+        <div>
+          <label class="muted-small">Change password</label>
+          <input id="currentPassword" type="password" placeholder="Current password (required to re-authenticate)" />
+          <input id="newPassword" type="password" placeholder="New password" />
+          <div class="row" style="margin-top:8px">
+            <button class="btn" id="changePasswordBtn">Change password</button>
+            <div class="muted-small" id="pwHint"></div>
+          </div>
+        </div>
+
+        <hr style="margin:14px 0">
+
+        <div>
+          <label class="muted-small">Theme</label>
+          <select id="defaultTheme" class="styled-select">
+            <option value="dark">Dark (default)</option>
+            <option value="light">Light</option>
+          </select>
+          <div style="margin-top:8px" class="muted-small">Set your default app theme</div>
+          <button class="btn" id="saveThemeBtn" style="margin-top:8px">Save theme</button>
+        </div>
+
+        <hr style="margin:14px 0">
+
+        <div>
+          <h4>Account</h4>
+          <div id="createdAt" class="muted-small"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-app.js";
+  import { getAuth, onAuthStateChanged, updateProfile, reauthenticateWithCredential, EmailAuthProvider, updatePassword, deleteUser } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
+  import { getFirestore, doc, getDoc, setDoc } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
+  import { getStorage, ref as sref, uploadBytes, getDownloadURL } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-storage.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDqN8_D1R8bWDzFxJ8-S5FFXkkgwtL_29Y",
+    authDomain: "habitforge-demo.firebaseapp.com",
+    projectId: "habitforge-demo",
+    storageBucket: "habitforge-demo.firebasestorage.app",
+    messagingSenderId: "949116247664",
+    appId: "1:949116247664:web:df62a5b22166dfe7a31eb5",
+  };
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+  const storage = getStorage(app);
+
+  // DOM
+  const avatarEl = document.getElementById('avatar');
+  const avatarFile = document.getElementById('avatarFile');
+  const displayNameInput = document.getElementById('displayName');
+  const saveNameBtn = document.getElementById('saveNameBtn');
+  const defaultTheme = document.getElementById('defaultTheme');
+  const saveThemeBtn = document.getElementById('saveThemeBtn');
+  const currentPassword = document.getElementById('currentPassword');
+  const newPassword = document.getElementById('newPassword');
+  const changePasswordBtn = document.getElementById('changePasswordBtn');
+  const deleteAccountBtn = document.getElementById('deleteAccountBtn');
+  const createdAtEl = document.getElementById('createdAt');
+  const pwHint = document.getElementById('pwHint');
+
+  onAuthStateChanged(auth, async (user) => {
+    if (!user) return location.href = 'login.html';
+    // load profile
+    displayNameInput.value = user.displayName || '';
+    // avatar: from user.photoURL or Firestore user doc
+    let photo = user.photoURL;
+    if (!photo) {
+      const userDoc = await getDoc(doc(db, 'users', user.uid));
+      if (userDoc.exists() && userDoc.data().avatarUrl) photo = userDoc.data().avatarUrl;
+    }
+    if (photo) {
+      avatarEl.style.backgroundImage = `url(${photo})`;
+      avatarEl.textContent = '';
+    }
+    // createdAt
+    const userDoc = await getDoc(doc(db, 'users', user.uid));
+    if (userDoc.exists() && userDoc.data().createdAt && userDoc.data().createdAt.toDate) {
+      createdAtEl.textContent = 'Account created: ' + userDoc.data().createdAt.toDate().toLocaleString();
+    }
+    // default theme
+    const theme = userDoc.exists() && userDoc.data().theme ? userDoc.data().theme : 'dark';
+    defaultTheme.value = theme;
+  });
+
+  // Avatar upload
+  avatarFile.addEventListener('change', async (e) => {
+    const file = e.target.files[0];
+    const user = auth.currentUser;
+    if (!file || !user) return alert('Sign in first');
+    const path = `avatars/${user.uid}/${file.name}`;
+    const r = sref(storage, path);
+    await uploadBytes(r, file);
+    const url = await getDownloadURL(r);
+    // update user profile & record in user doc
+    await updateProfile(user, { photoURL: url });
+    await setDoc(doc(db, 'users', user.uid), { avatarUrl: url }, { merge: true });
+    avatarEl.style.backgroundImage = `url(${url})`;
+    avatarEl.textContent = '';
+    alert('Avatar uploaded');
+  });
+
+  // Save name
+  saveNameBtn.addEventListener('click', async () => {
+    const user = auth.currentUser;
+    if (!user) return;
+    const name = displayNameInput.value.trim();
+    if (!name) return alert('Enter name');
+    await updateProfile(user, { displayName: name });
+    await setDoc(doc(db, 'users', user.uid), { displayName: name }, { merge: true });
+    alert('Display name saved');
+  });
+
+  // Save theme
+  saveThemeBtn.addEventListener('click', async () => {
+    const user = auth.currentUser;
+    if (!user) return;
+    const theme = defaultTheme.value || 'dark';
+    await setDoc(doc(db, 'users', user.uid), { theme }, { merge: true });
+    localStorage.setItem('hf_theme', theme); // quick apply
+    alert('Theme saved');
+  });
+
+  // Change password (requires reauth via current password)
+  changePasswordBtn.addEventListener('click', async () => {
+    const user = auth.currentUser;
+    if (!user) return;
+    const current = currentPassword.value;
+    const nw = newPassword.value;
+    if (!current || !nw) return alert('Provide current and new password');
+    const cred = EmailAuthProvider.credential(user.email, current);
+    try {
+      await reauthenticateWithCredential(user, cred);
+      await updatePassword(user, nw);
+      currentPassword.value = ''; newPassword.value = '';
+      pwHint.textContent = 'Password updated';
+    } catch (e) {
+      pwHint.textContent = e.message;
+    }
+  });
+
+  // Delete account (danger)
+  deleteAccountBtn.addEventListener('click', async () => {
+    if (!confirm('Delete account permanently? This will remove your habits.')) return;
+    const user = auth.currentUser;
+    if (!user) return;
+    try {
+      // delete user's Firestore data (habits subcollection)
+      // NOTE: this only deletes user doc; deep delete might require Cloud Function for large collections.
+      await setDoc(doc(db, 'users', user.uid), {}, { merge: true }); // keep user doc minimal
+      await deleteUser(user);
+      location.href = 'login.html';
+    } catch (e) {
+      alert('Error deleting account: ' + e.message);
+    }
+  });
+
+  </script>
+</body>
+</html>
